@@ -77,9 +77,11 @@ export async function updatePerk(req, res, next) {
       return res.status(404).json({ message: 'Perk not found' });
     }
 
-    // If title is not provided, use the existing title
-    if (req.body.title === undefined) {
-      req.body.title = existingPerk.title;
+    // Go over all the fields in the existing perk and add non-existing fields to req.body
+    for (const key in perkSchema.describe().keys) {
+      if (!(key in req.body)) {
+        req.body[key] = existingPerk[key];
+      }
     }
 
     // Validate updated body
