@@ -71,14 +71,30 @@ export async function createPerk(req, res, next) {
 // Update an existing perk by ID and validate only the fields that are being updated 
 export async function updatePerk(req, res, next) {
   try {
-    // validate request body against schema
+    // Fetch the existing perk
+    const existingPerk = await Perk.findById(req.params.id);
+    if (!existingPerk) {
+      return res.status(404).json({ message: 'Perk not found' });
+    }
+
+    // If title is not provided, use the existing title
+    if (req.body.title === undefined) {
+      req.body.title = existingPerk.title;
+    }
+
+    // Validate updated body
     const { value, error } = perkSchema.validate(req.body, { presence: 'optional' });
     if (error) return res.status(400).json({ message: error.message });
+
+    // Perform update
     const doc = await Perk.findByIdAndUpdate(req.params.id, { $set: value }, { new: true });
-    if (!doc) return res.status(404).json({ message: 'Perk not found' });
     res.json({ perk: doc });
+
   } catch (err) {
-    if (err.code === 11000) return res.status(409).json({ message: 'Duplicate perk for this merchant' });
+    if (err.code === 11000) {
+      return res.status(409).json({ message: 'Duplicate perk for this merchant' });
+    }
+    next(err); // let express handle unexpected errors
   }
 }
 
