@@ -8,22 +8,22 @@ const perkSchema = Joi.object({
   // description is optional
   description: Joi.string().allow(''),
   // category must be one of the defined values, default to 'other'
-  category: Joi.string().valid('food','tech','travel','fitness','other').default('other'),
+  category: Joi.string().valid('food', 'tech', 'travel', 'fitness', 'other').default('other'),
   // discountPercent must be between 0 and 100, default to 0
   discountPercent: Joi.number().min(0).max(100).default(0),
   // merchant is optional
   merchant: Joi.string().allow('')
 
-}); 
+});
 
-  
+
 
 // Filter perks by exact title match if title query parameter is provided 
 export async function filterPerks(req, res, next) {
   try {
-    const { title } = req.query     ;
+    const { title } = req.query;
     if (title) {
-      const perks = await Perk.find ({ title: title}).sort({ createdAt: -1 });
+      const perks = await Perk.find({ title: title }).sort({ createdAt: -1 });
       console.log(perks);
       res.status(200).json(perks)
     }
@@ -59,8 +59,8 @@ export async function createPerk(req, res, next) {
     // validate request body against schema
     const { value, error } = perkSchema.validate(req.body);
     if (error) return res.status(400).json({ message: error.message });
-     // ...value spreads the validated fields
-    const doc = await Perk.create({ ...value});
+    // ...value spreads the validated fields
+    const doc = await Perk.create({ ...value });
     res.status(201).json({ perk: doc });
   } catch (err) {
     if (err.code === 11000) return res.status(409).json({ message: 'Duplicate perk for this merchant' });
@@ -70,7 +70,34 @@ export async function createPerk(req, res, next) {
 // TODO
 // Update an existing perk by ID and validate only the fields that are being updated 
 export async function updatePerk(req, res, next) {
-  
+  try {
+    // Fetch the existing perk
+    const existingPerk = await Perk.findById(req.params.id);
+    if (!existingPerk) {
+      return res.status(404).json({ message: 'Perk not found' });
+    }
+
+    // Go over all the fields in the existing perk and add non-existing fields to req.body
+    for (const key in perkSchema.describe().keys) {
+      if (!(key in req.body)) {
+        req.body[key] = existingPerk[key];
+      }
+    }
+
+    // Validate updated body
+    const { value, error } = perkSchema.validate(req.body, { presence: 'optional' });
+    if (error) return res.status(400).json({ message: error.message });
+
+    // Perform update
+    const doc = await Perk.findByIdAndUpdate(req.params.id, { $set: value }, { new: true });
+    res.json({ perk: doc });
+
+  } catch (err) {
+    if (err.code === 11000) {
+      return res.status(409).json({ message: 'Duplicate perk for this merchant' });
+    }
+    next(err); // let express handle unexpected errors
+  }
 }
 
 
